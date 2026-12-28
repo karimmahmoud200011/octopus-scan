@@ -1,0 +1,928 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#f4f5f3">
+<title>الأخطبوط — مكتب التداول الورقي</title>
+<style>
+  :root{
+    --bg:#f2f4f1; --card:#ffffff; --ink:#0f1419; --mut:#6b7280; --line:#e4e7e1;
+    --green:#16a34a; --green-soft:#e8f6ec; --red:#dc2626; --red-soft:#fdeaea;
+    --amber:#d97706; --blue:#2563eb;
+    --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;padding:0}
+  body{
+    background:var(--bg);color:var(--ink);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Tahoma,Arial,sans-serif;
+    font-size:14px;line-height:1.45;padding:10px 10px 34px;
+    -webkit-font-smoothing:antialiased;
+  }
+  .wrap{max-width:520px;margin:0 auto}
+  .num{font-family:var(--mono);font-variant-numeric:tabular-nums;direction:ltr;unicode-bidi:isolate}
+  .lbl{color:var(--mut);font-size:11px}
+  .up{color:var(--green)} .dn{color:var(--red)}
+
+  /* ---------------- header ---------------- */
+  .top{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:8px;margin:2px 0 10px}
+  .brand{display:flex;align-items:center;gap:7px;min-width:0}
+  .mark{width:30px;height:30px;border-radius:50%;background:#fff;border:1px solid var(--line);
+    display:flex;align-items:center;justify-content:center;flex:0 0 auto;box-shadow:0 1px 4px rgba(15,20,25,.08)}
+  .mark span{width:9px;height:9px;border-radius:50%;background:#0f1419;box-shadow:11px 0 0 #0f1419;margin-inline-start:-11px}
+  h1{font-size:13.5px;margin:0;font-weight:800;line-height:1.1;white-space:nowrap}
+  .sub{font-size:9.5px;color:var(--mut);white-space:nowrap}
+  .mid{text-align:center;font-weight:800;font-size:15px;letter-spacing:-.2px;white-space:nowrap}
+  .mid .from{color:#9aa3ad;font-weight:700;font-size:12.5px}
+  .mid .arr{color:#9aa3ad;font-size:12px;margin:0 3px}
+  .right{text-align:left;line-height:1.15}
+  .right .time{font-weight:800;font-size:13px}
+  .dot{display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--green);margin-inline-end:4px;vertical-align:middle}
+  .dot.off{background:var(--red)}
+  .right .sub{font-size:9px}
+
+  /* ---------------- stage ---------------- */
+  .stage{position:relative;width:100%;aspect-ratio:360/380;border-radius:22px;background:#fff;
+    border:1px solid var(--line);overflow:hidden;
+    background-image:radial-gradient(#d9ddd6 1px, transparent 1.1px);background-size:15px 15px;
+    background-position:7px 7px;box-shadow:0 8px 24px rgba(15,20,25,.06)}
+  .stage svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+  .glow{animation:breathe 6s ease-in-out infinite}
+  @keyframes breathe{0%,100%{opacity:.75}50%{opacity:1}}
+  .arm{transform-box:view-box;transform-origin:180px 200px}
+  .arm .wide{fill:none;stroke-width:16;stroke-linecap:round;opacity:.16}
+  .arm.deco .wide{opacity:.30;stroke-width:4.5}
+  .arm.deco .edge{opacity:.75;stroke-width:1.8}
+  .arm .edge{fill:none;stroke-width:2.6;stroke-linecap:round;opacity:1}
+  .arm .core{fill:none;stroke-width:9;stroke-linecap:round;opacity:.30}
+  .arm[data-coin] .wide{opacity:.24}
+  .arm .spike{opacity:.9}
+  .arm.strike .edge{animation:draw .95s cubic-bezier(.25,.9,.25,1)}
+  .arm.strike .wide{animation:draw .95s cubic-bezier(.25,.9,.25,1)}
+  @keyframes draw{from{stroke-dashoffset:var(--len)}to{stroke-dashoffset:0}}
+  .eyes{animation:blink 6s infinite;transform-box:fill-box;transform-origin:center}
+  @keyframes blink{0%,94%,100%{transform:scaleY(1)}96%,98%{transform:scaleY(.1)}}
+  @media (prefers-reduced-motion: reduce){
+    .glow,.eyes,.arm.strike .edge,.arm.strike .wide{animation:none!important}
+  }
+
+  .acard{position:absolute;transform:translate(-50%,-50%);width:29%;min-width:88px;max-width:112px;
+    background:#fff;border:2px solid var(--line);border-radius:14px;padding:5px 4px 6px;text-align:center;
+    box-shadow:0 5px 16px rgba(15,20,25,.10);transition:transform .25s,border-color .3s,box-shadow .3s}
+  .acard.up{border-color:var(--green)}
+  .acard.dn{border-color:var(--red)}
+  .acard.hold{box-shadow:0 0 0 3px rgba(22,163,74,.16),0 6px 18px rgba(15,20,25,.12)}
+  .acard.hold.dn{box-shadow:0 0 0 3px rgba(220,38,38,.14),0 6px 18px rgba(15,20,25,.12)}
+  .acard.pop{animation:pop .6s cubic-bezier(.2,1.3,.4,1)}
+  @keyframes pop{0%{transform:translate(-50%,-50%) scale(.82)}60%{transform:translate(-50%,-50%) scale(1.07)}100%{transform:translate(-50%,-50%) scale(1)}}
+  .badge{display:inline-block;font-size:9px;font-weight:800;letter-spacing:.4px;padding:1px 6px;
+    border-radius:999px;background:#f1f3ef;color:#374151}
+  .acard .pc{font-size:15px;font-weight:800;line-height:1.25;margin-top:1px}
+  .acard .px{font-size:9.5px;color:var(--mut);margin-top:1px}
+  .acard .pbadge{display:inline-block;font-size:9px;font-weight:800;color:#fff;background:var(--green);
+    border-radius:999px;padding:1px 6px;margin-top:3px}
+  .acard .pbadge.dn{background:var(--red)}
+
+  .tokens{position:absolute;inset:0;pointer-events:none;overflow:visible}
+  .tok{position:absolute;transform:translate(-50%,-50%);font-size:10.5px;font-weight:800;
+    padding:2px 7px;border-radius:999px;white-space:nowrap;background:#fff;
+    transition:transform .9s cubic-bezier(.3,.9,.3,1),opacity .9s;box-shadow:0 3px 10px rgba(15,20,25,.14)}
+
+  /* ---------------- wallet ---------------- */
+  .wallet{display:flex;align-items:center;justify-content:space-between;gap:10px;background:var(--card);
+    border:1px solid var(--line);border-radius:16px;padding:10px 12px;margin-top:10px}
+  .wallet .big{font-size:21px;font-weight:800;letter-spacing:-.4px}
+  .pill{display:inline-block;font-family:var(--mono);font-size:11px;font-weight:800;padding:2px 8px;
+    border-radius:999px;direction:ltr;unicode-bidi:isolate}
+  .pill.up{background:var(--green-soft);color:var(--green)}
+  .pill.dn{background:var(--red-soft);color:var(--red)}
+  .wstat{display:flex;gap:10px;font-size:10.5px;color:var(--mut);margin-top:2px}
+
+  /* ---------------- generic card ---------------- */
+  .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:11px;margin-top:10px}
+  .h{display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin-bottom:8px}
+  .h b{font-size:11px;letter-spacing:.6px;text-transform:uppercase;color:#111827;font-weight:800}
+  .h span{font-size:9.5px;color:var(--mut)}
+
+  /* ---------------- watchlist ---------------- */
+  .wrow{display:flex;align-items:center;gap:8px;padding:7px 8px;border-radius:11px;background:#fafbf9;
+    border:1px solid #eef0ec;margin-bottom:5px;cursor:pointer}
+  .wrow.sel{border-color:#cdd6e8;background:#f6f8fd}
+  .wrow .t{font-weight:800;font-size:11.5px;min-width:42px}
+  .wrow .nm{font-size:10px;color:var(--mut);flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .wrow .v{font-size:11.5px;font-weight:800}
+  .wrow .s{font-size:9.5px;color:var(--mut);min-width:56px;text-align:left}
+
+  /* ---------------- heat ---------------- */
+  .heatrow{display:grid;grid-template-columns:46px 1fr;gap:6px;align-items:center;margin-bottom:4px}
+  .heatrow .lab{font-size:9.5px;font-weight:800;color:#374151}
+  .cells{display:grid;grid-template-columns:repeat(24,1fr);gap:2px}
+  .cell{height:13px;border-radius:2.5px;background:#eef0ec}
+  .axis{display:grid;grid-template-columns:46px 1fr;gap:6px;margin-top:2px}
+  .axis .ticks{display:flex;justify-content:space-between;font-size:8.5px;color:#9aa3ad}
+
+  /* ---------------- chart ---------------- */
+  .tabs{display:flex;gap:6px;margin-bottom:6px}
+  .tab{flex:1;text-align:center;padding:5px 0;border-radius:9px;border:1px solid var(--line);
+    font-size:11px;font-weight:800;color:var(--mut);cursor:pointer;background:#fafbf9}
+  .tab.on{color:#111827;border-color:#c9d3e3;background:#f4f7fd}
+  #chart{width:100%;height:210px}
+  .chart-fallback{display:flex;align-items:center;justify-content:center;height:100%;color:var(--mut);
+    font-size:11.5px;text-align:center;padding:0 12px}
+
+  /* ---------------- lists ---------------- */
+  .item{display:flex;justify-content:space-between;gap:8px;padding:7px 9px;border-radius:10px;
+    background:#fafbf9;border:1px solid #eef0ec;margin-bottom:5px}
+  .item .l{display:flex;flex-direction:column;gap:1px;min-width:0}
+  .item .tt{color:var(--mut);font-size:10px}
+  .empty{color:var(--mut);font-size:11.5px;padding:9px;text-align:center}
+  .buy{color:var(--green);font-weight:800}
+  .sell{color:var(--red);font-weight:800}
+
+  /* ---------------- table ---------------- */
+  table{width:100%;border-collapse:collapse;font-size:11px}
+  th{font-size:9px;color:#9aa3ad;font-weight:700;text-align:right;padding:0 3px 5px;text-transform:uppercase;letter-spacing:.4px}
+  td{padding:6px 3px;border-top:1px solid #f0f2ee}
+  td.r,th.r{text-align:left}
+  .tag{display:inline-block;font-size:9px;font-weight:800;padding:1px 5px;border-radius:999px}
+  .tag.hot{background:#fef3c7;color:#92400e}
+  .tag.hold{background:var(--green-soft);color:var(--green)}
+  .tag.idle{background:#f1f3ef;color:#6b7280}
+
+  .btnrow{display:flex;gap:8px;margin-top:9px}
+  .btn{flex:1;border:1px solid #d7dce4;background:#f8fafc;color:#111827;font:inherit;font-size:12px;
+    font-weight:800;padding:9px;border-radius:11px;cursor:pointer}
+  .btn.ghost{background:#fff;color:var(--mut);border-color:var(--line)}
+
+  footer{color:var(--mut);font-size:10px;line-height:1.65;margin-top:12px;padding:0 4px}
+  footer b{color:#374151}
+  .rules{margin:6px 0 0;padding-inline-start:14px}
+  .rules li{margin-bottom:3px}
+
+  .toast{position:fixed;left:50%;bottom:16px;transform:translate(-50%,260%);background:#111827;color:#fff;
+    font-size:12px;padding:9px 13px;border-radius:11px;max-width:88vw;text-align:center;
+    transition:transform .3s;z-index:50;box-shadow:0 8px 24px rgba(15,20,25,.25)}
+  .toast.show{transform:translate(-50%,0)}
+
+  /* ---------- v2: scanner ---------- */
+  .stage{aspect-ratio:360/470}
+  .arm{transform-origin:180px 235px}
+  .arm.hunt .edge{stroke-dasharray:5 5;stroke-width:1.9;opacity:.8}
+  .arm.hunt .wide{stroke:#94a3ad;opacity:.18;stroke-width:11}
+  .acard{width:15.5%;min-width:44px;padding:4px 2px 5px;border-radius:11px}
+  .acard.out{width:13.5%}
+  .acard .badge{font-size:8px;padding:0 4px;letter-spacing:.2px}
+  .acard .pc{font-size:11.5px;margin-top:0}
+  .acard .px{font-size:8px;margin-top:0}
+  .acard .pbadge{font-size:7.5px;padding:0 4px;margin-top:2px}
+  .acard.hcard{background:#fcfcfb}
+  .pbadge.ghost{background:#eef0ec;color:#4b5563}
+  .tiles{display:grid;grid-template-columns:repeat(8,1fr);gap:3px}
+  .tile{font-size:7.5px;font-weight:800;color:#fff;text-align:center;padding:5px 0;border-radius:4px;
+    overflow:hidden;white-space:nowrap;letter-spacing:-.2px}
+  .tscroll{max-height:330px;overflow:auto;-webkit-overflow-scrolling:touch}
+  .tscroll th{position:sticky;top:0;background:#fff;z-index:1}
+  .tscroll tbody tr{cursor:pointer}
+  .tag.near{background:#fef3c7;color:#92400e}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <div class="brand">
+      <div class="mark"><span></span></div>
+      <div>
+        <h1>الأخطبوط</h1>
+        <div class="sub"><span class="dot" id="dot"></span><span id="status">بيحمّل…</span></div>
+      </div>
+    </div>
+    <div class="mid num"><span class="from" id="startBal">$10,000</span><span class="arr">→</span><span id="equityTop" class="up">$10,000.00</span></div>
+    <div class="right">
+      <div class="time num" id="clock">—</div>
+      <div class="sub">القاهرة · محاكاة</div>
+    </div>
+  </header>
+
+  <section class="stage" id="stage">
+    <svg id="octo" viewBox="0 0 360 470" role="img" aria-label="أخطبوط بيمد دراعاته على العملات">
+      <g id="spikes"></g>
+      <g id="arms"></g>
+      <g id="creature">
+        <circle cx="180" cy="235" r="27" fill="#ffffff" stroke="#0f1419" stroke-width="1.6"/>
+        <g class="eyes">
+          <circle cx="171" cy="230" r="4.6" fill="#0f1419"/>
+          <circle cx="189" cy="230" r="4.6" fill="#0f1419"/>
+        </g>
+        <path d="M 174 244 Q 180 249 186 244" fill="none" stroke="#0f1419" stroke-width="1.7" stroke-linecap="round"/>
+      </g>
+    </svg>
+    <div class="tokens" id="tokens"></div>
+  </section>
+
+  <section class="wallet">
+    <div>
+      <div class="lbl">الرصيد الورقي</div>
+      <div class="big num" id="equity">$10,000.00</div>
+      <div class="wstat"><span><span class="num" id="openCount">0 / 20</span> صفقة مفتوحة</span><span>كاش <span class="num" id="cash">$10,000.00</span></span></div>
+      <div class="wstat"><span>نسبة الكسب <span class="num" id="winRate">-</span></span><span>خروج +2% / -5%</span></div>
+    </div>
+    <div style="text-align:left">
+      <span class="pill up" id="pnl">+0.00%</span>
+      <div class="lbl" style="margin-top:4px">من <span class="num" id="startBal2">$10,000</span></div>
+    </div>
+  </section>
+
+  <section class="card">
+    <div class="h"><b>قائمة المتابعة</b><span id="scanHint">بيحمّل…</span></div>
+    <div id="watch"></div>
+  </section>
+
+  <section class="card">
+    <div class="h"><b>خريطة السوق</b><span>كل خلية عملة · اللون حسب بعدها عن أعلى 24 ساعة</span></div>
+    <div id="map"></div>
+  </section>
+
+  <section class="card">
+    <div class="h"><b>الشارت</b><span>آخر 24 ساعة · 5 دقايق</span></div>
+    <div class="tabs" id="tabs"></div>
+    <div id="chart"></div>
+  </section>
+
+  <section class="card">
+    <div class="h"><b>الاصطياد</b><span>14% تحت أعلى 24 ساعة · لحد 20 صفقة</span></div>
+    <div id="alerts"><div class="empty">لسه مفيش اصطياد</div></div>
+    <div class="btnrow">
+      <button class="btn" id="notifBtn">فعّل تنبيهات الموبايل</button>
+      <button class="btn ghost" id="resetBtn">ابدأ من جديد</button>
+    </div>
+  </section>
+
+  <section class="card">
+    <div class="h"><b>سجل الصفقات</b><span id="tradesHint"></span></div>
+    <div id="trades"><div class="empty">لسه مفيش صفقات</div></div>
+  </section>
+
+  <section class="card">
+    <div class="h"><b>كل العملات الممسوحة</b><span>مرتبة بالحجم · اضغط أي عملة للشارت</span></div>
+    <div class="tscroll">
+      <table>
+        <thead><tr><th>العملة</th><th class="r">السعر</th><th class="r">24 ساعة</th><th class="r">من الأعلى</th><th class="r">يصطاد عند</th><th class="r">الحالة</th></tr></thead>
+        <tbody id="table"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <footer>
+    <b>إيه اللي شغال هنا:</b> البوت بيمسح أكبر 50 عملة على Coinbase (أزواج USD) مرتبة بحجم التداول، ويقرا الأسعار من الـAPI العام من غير حساب ولا مفتاح. المحفظة والصفقات بيتحفظوا في متصفحك بس.
+    لما عملة تنزل 14% تحت أعلى سعر ليها في 24 ساعة، دراعها بيمد ويصطادها: صفقة ورقية بـ5% من الرصيد، وبحد أقصى 20 صفقة مفتوحة. الصفقة بتتقفل عند +2% أو -5%.
+    <ul class="rules">
+      <li>المحفظة بتبدأ بـ10,000 دولار وهمي. مفيش فلوس حقيقية ومفيش أي أمر بيتنفذ على أي منصة.</li>
+      <li>لو مسحت بيانات المتصفح، السجل بيتمسح معاه.</li>
+      <li>الأرقام دي محاكاة على أسعار حقيقية، مش نصيحة استثمارية ومش وعد بأرباح.</li>
+    </ul>
+  </footer>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+/* ==================== إعدادات ==================== */
+const START_BALANCE = 10000;
+const POS_PCT = 0.05;        // 5% من الرصيد لكل صفقة
+const MAX_POS = 20;          // أقصى عدد صفقات مفتوحة
+const DROP = 0.14;           // الدخول عند 14% تحت أعلى 24 ساعة
+const TAKE_PROFIT = 0.02;    // خروج +2%
+const STOP_LOSS = 0.05;      // خروج -5%
+const SCAN_N = 50;           // بيمسح أكبر 50 عملة
+const MIN_VOL = 200000;      // أقل حجم تداول يومي بالدولار
+const POLL_MS = 25000;
+const KEY = "paper-desk-v2";
+const API = "https://api.exchange.coinbase.com";
+const STABLE = new Set(["USDT","USDC","DAI","PYUSD","GUSD","USDS","RLUSD","EURC","TUSD","USDP","FDUSD","PAX","BUSD","USDD","USDE","UST"]);
+
+/* ==================== الحالة ==================== */
+function blank() {
+  return { balance: START_BALANCE, startBalance: START_BALANCE, positions: {},
+           trades: [], alerts: [], armed: {}, last: {}, updated: null };
+}
+let S = load();
+function load() {
+  try {
+    const raw = localStorage.getItem(KEY);
+    if (!raw) return blank();
+    return Object.assign(blank(), JSON.parse(raw));
+  } catch (e) { return blank(); }
+}
+function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} }
+
+let universe = [];      // منتجات USD المتاحة للتداول
+let scan = [];          // الصفوف المرتبة بالحجم (أكبر 50)
+let byId = {};          // id -> صف السوق الحالي
+let scanTs = 0, prodTs = 0, lastErr = "";
+let candles = [];       // شموع العملة المختارة
+let candlesFor = "", candlesTs = 0;
+let selected = "";
+let chart = null;
+
+/* ==================== أدوات ==================== */
+const fmtUsd = v => "$" + Number(v).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const fmtPx = v => {
+  const n = Number(v);
+  if (n >= 1000) return n.toLocaleString("en-US", { maximumFractionDigits: 0 });
+  if (n >= 1) return n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  return n.toLocaleString("en-US", { minimumFractionDigits: 4, maximumFractionDigits: 6 });
+};
+const pct = v => (v >= 0 ? "+" : "") + (v * 100).toFixed(2) + "%";
+const fmtTime = ts => new Date(ts).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
+const fmtStamp = ts => new Date(ts).toLocaleString("en-GB", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
+const el = id => document.getElementById(id);
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const fmtMoney = x => (x < 0 ? "-$" : "$") + Math.abs(Number(x)).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const fmtSigned = x => (x >= 0 ? "+" : "-") + "$" + Math.abs(Number(x)).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const baseOf = id => id.replace(/-USD$/, "");
+
+function toast(msg) {
+  const t = el("toast");
+  t.textContent = msg; t.classList.add("show");
+  clearTimeout(toast._t); toast._t = setTimeout(() => t.classList.remove("show"), 4200);
+}
+function status(text, live) {
+  el("status").textContent = text;
+  el("dot").classList.toggle("off", !live);
+}
+function notifyPhone(title, body) {
+  try {
+    if ("Notification" in window && Notification.permission === "granted") {
+      new Notification(title, { body, tag: "paper-desk" });
+    }
+  } catch (e) {}
+}
+
+/* ==================== السوق ==================== */
+async function fetchProducts() {
+  const r = await fetch(API + "/products", { cache: "no-store" });
+  if (!r.ok) throw new Error("products " + r.status);
+  const rows = await r.json();
+  universe = rows.filter(p => p.quote_currency === "USD" && p.status === "online" &&
+    !p.trading_disabled && !p.post_only && !p.auction_mode && !p.cancel_only &&
+    !STABLE.has(p.base_currency)).map(p => p.id);
+  prodTs = Date.now();
+}
+
+async function fetchStats() {
+  const r = await fetch(API + "/products/stats", { cache: "no-store" });
+  if (!r.ok) throw new Error("stats " + r.status);
+  return r.json();
+}
+
+/* طلب واحد بيرجّع السوق كله: آخر سعر، أعلى وأقل سعر في 24 ساعة، والحجم */
+function buildScan(stats) {
+  const rows = [];
+  for (const id of universe) {
+    const s = stats[id] && stats[id].stats_24hour;
+    if (!s) continue;
+    const price = +s.last, high = +s.high, low = +s.low, open = +s.open, vol = +s.volume;
+    if (!(price > 0) || !(high > 0) || !(vol > 0)) continue;
+    const volUsd = vol * price;
+    if (volUsd < MIN_VOL) continue;
+    rows.push({ id, base: baseOf(id), price, high, low, open, volUsd,
+                drop: price / high - 1, chg: open ? price / open - 1 : 0 });
+  }
+  rows.sort((a, b) => b.volUsd - a.volUsd);
+  const top = rows.slice(0, SCAN_N);
+  const have = new Set(top.map(r => r.id));
+  for (const id of Object.keys(S.positions)) {
+    if (have.has(id)) continue;
+    const r = rows.find(x => x.id === id);
+    if (r) top.push(r);
+  }
+  scan = top;
+  byId = {};
+  top.forEach(r => { byId[r.id] = r; });
+  scanTs = Date.now();
+  if (!selected && scan.length) selected = scan[0].id;
+}
+
+function equityNow() {
+  let eq = S.balance;
+  for (const id of Object.keys(S.positions)) {
+    const p = S.positions[id], q = byId[id];
+    eq += p.qty * ((q && q.price) || p.entry);
+  }
+  return eq;
+}
+
+/* ==================== المحرك ==================== */
+function closePos(id, price, ts, reason) {
+  const pos = S.positions[id];
+  if (!pos) return;
+  const proceeds = pos.qty * price, pnl = proceeds - pos.notional;
+  S.balance += proceeds;
+  delete S.positions[id];
+  S.trades.unshift({ coin: baseOf(id), id, side: "sell", ts, price, qty: pos.qty,
+                     notional: proceeds, reason, pnl });
+  S.trades = S.trades.slice(0, 200);
+  toast(`${baseOf(id)}: قفلت الصفقة — ${reason} — ${fmtSigned(pnl)}`);
+  notifyPhone(`${baseOf(id)} — قفلت الصفقة`, `${reason} · ${fmtSigned(pnl)}`);
+}
+
+function openPos(q, ts, drop) {
+  const notional = S.balance * POS_PCT;
+  if (notional < 1) return false;
+  const qty = notional / q.price;
+  S.balance -= notional;
+  S.positions[q.id] = { entry: q.price, qty, notional, ts };
+  S.trades.unshift({ coin: q.base, id: q.id, side: "buy", ts, price: q.price, qty, notional,
+                     reason: `دخول ${(drop * 100).toFixed(1)}% تحت أعلى 24 ساعة`, pnl: null });
+  S.trades = S.trades.slice(0, 200);
+  return true;
+}
+
+function step(ts) {
+  /* 1) الخروج أولاً: +2% هدف، -5% ستوب */
+  for (const id of Object.keys(S.positions)) {
+    const q = byId[id];
+    if (!q || !q.price) continue;
+    const pos = S.positions[id];
+    const ch = q.price / pos.entry - 1;
+    if (ch >= TAKE_PROFIT) closePos(id, q.price, ts, "هدف +2%");
+    else if (ch <= -STOP_LOSS) closePos(id, q.price, ts, "ستوب -5%");
+  }
+
+  /* 2) الدخول: الأعمق نزولاً الأول، وبحد أقصى 20 صفقة */
+  const cands = scan.filter(r => r.drop <= -DROP).sort((a, b) => a.drop - b.drop);
+  for (const q of cands) {
+    if (S.armed[q.id] === false) continue;
+    S.armed[q.id] = false;
+    S.alerts.unshift({ coin: q.base, id: q.id, ts, price: q.price, hi: q.high, drop: q.drop });
+    S.alerts = S.alerts.slice(0, 80);
+    const free = MAX_POS - Object.keys(S.positions).length;
+    toast(`${q.base} نزل ${Math.abs(q.drop * 100).toFixed(1)}% من أعلى 24 ساعة` +
+          (free > 0 ? "" : " — مفيش مكان لصفقة جديدة"));
+    notifyPhone(`${q.base} نزل ${Math.abs(q.drop * 100).toFixed(1)}%`,
+                `السعر ${fmtPx(q.price)} · الأعلى ${fmtPx(q.high)} · محفظة ورقية`);
+    if (S.positions[q.id]) continue;
+    if (free <= 0) continue;
+    openPos(q, ts, q.drop);
+  }
+
+  /* 3) إعادة التسليح لما العملة ترتد فوق منطقة الاصطياد */
+  for (const q of scan) {
+    if (S.armed[q.id] === false && q.price > q.high * (1 - DROP + 0.01)) S.armed[q.id] = true;
+  }
+
+  scan.forEach(q => { S.last[q.id] = q.price; });
+  S.updated = ts;
+}
+
+async function loadCandles(id) {
+  const r = await fetch(API + "/products/" + id + "/candles?granularity=300", { cache: "no-store" });
+  if (!r.ok) throw new Error("candles " + r.status);
+  const rows = await r.json();   // [time, low, high, open, close, volume]
+  return rows.map(x => [x[0] * 1000, +x[4]]).sort((a, b) => a[0] - b[0]);
+}
+
+/* ==================== العرض: الأخطبوط ==================== */
+const NS = "http://www.w3.org/2000/svg";
+const CX = 180, CY = 235;
+const SLOTS = [];
+for (let i = 0; i < 8; i++) SLOTS.push({ a: (90 + i * 45) * Math.PI / 180, ring: "in", rx: 104, ry: 112 });
+for (let i = 0; i < 12; i++) SLOTS.push({ a: (90 + 15 + i * 30) * Math.PI / 180, ring: "out", rx: 166, ry: 182 });
+
+function armD(a, rx, ry) {
+  const dx = Math.cos(a), dy = Math.sin(a);
+  const sx = CX + dx * 26, sy = CY + dy * 26;
+  const ex = CX + dx * rx, ey = CY + dy * ry;
+  const px = -dy, py = dx, k = 20;
+  const c1x = sx + (ex - sx) * 0.34 + px * k, c1y = sy + (ey - sy) * 0.34 + py * k;
+  const c2x = sx + (ex - sx) * 0.74 - px * k * 0.55, c2y = sy + (ey - sy) * 0.74 - py * k * 0.55;
+  return "M " + sx.toFixed(1) + " " + sy.toFixed(1) + " C " + c1x.toFixed(1) + " " + c1y.toFixed(1) +
+    ", " + c2x.toFixed(1) + " " + c2y.toFixed(1) + ", " + ex.toFixed(1) + " " + ey.toFixed(1);
+}
+function mkPath(cls, d) {
+  const p = document.createElementNS(NS, "path");
+  p.setAttribute("class", cls); p.setAttribute("d", d);
+  return p;
+}
+
+/* العملات اللي في منطقة الاصطياد، الأقرب للتنفيذ الأول */
+function hunters(n) {
+  return scan.filter(q => !S.positions[q.id]).sort((a, b) => a.drop - b.drop).slice(0, n);
+}
+
+let armSig = "";
+function layoutArms(force) {
+  const held = Object.keys(S.positions).sort();
+  const fill = Math.max(0, 8 - held.length);
+  const hs = hunters(fill).map(q => q.id);
+  const sig = held.join(",") + "|" + hs.join(",") + "|" + selected;
+  if (sig === armSig && !force) return false;
+  armSig = sig;
+
+  const armsG = el("arms");
+  armsG.innerHTML = "";
+  document.querySelectorAll(".acard").forEach(c => c.remove());
+
+  const plan = held.map(id => ({ id, kind: "pos" })).concat(hs.map(id => ({ id, kind: "hunt" })));
+
+  plan.forEach((p, i) => {
+    const s = SLOTS[i % SLOTS.length];
+    const g = document.createElementNS(NS, "g");
+    g.setAttribute("class", "arm" + (p.kind === "hunt" ? " hunt" : ""));
+    g.setAttribute("data-id", p.id);
+    const d = armD(s.a, s.rx, s.ry);
+    g.appendChild(mkPath("wide", d));
+    if (p.kind === "pos") g.appendChild(mkPath("core", d));
+    g.appendChild(mkPath("edge", d));
+    armsG.appendChild(g);
+
+    const q = byId[p.id];
+    const x = clamp(CX + Math.cos(s.a) * s.rx, 34, 326);
+    const y = clamp(CY + Math.sin(s.a) * s.ry, 42, 432);
+    const card = document.createElement("div");
+    card.className = "acard " + (s.ring === "out" ? "out" : "in") + (p.kind === "hunt" ? " hcard" : "");
+    card.id = "card-" + p.id;
+    card.style.left = (x / 360 * 100).toFixed(2) + "%";
+    card.style.top = (y / 470 * 100).toFixed(2) + "%";
+    card.innerHTML = '<span class="badge">' + (q ? q.base : baseOf(p.id)) + "</span>" +
+      '<div class="pc num">—</div><div class="px num">—</div>' +
+      '<div class="pbadge num" style="display:none"></div>';
+    card.onclick = () => { selected = p.id; layoutArms(true); renderAll(); };
+    el("stage").appendChild(card);
+  });
+  return true;
+}
+
+function paintSpikes(up) {
+  const g = el("spikes"); if (!g) return;
+  const col = up ? "#16a34a" : "#dc2626";
+  if (g.dataset.col === col) return;
+  g.dataset.col = col;
+  let out = "";
+  for (let i = 0; i < 44; i++) {
+    const a = (i / 44) * Math.PI * 2;
+    const r1 = 27, r2 = 33 + (i % 3) * 6 + (i % 5);
+    const w = 0.055;
+    const x1 = CX + Math.cos(a - w) * r1, y1 = CY + Math.sin(a - w) * r1;
+    const x2 = CX + Math.cos(a) * r2, y2 = CY + Math.sin(a) * r2;
+    const x3 = CX + Math.cos(a + w) * r1, y3 = CY + Math.sin(a + w) * r1;
+    out += '<path class="spike" d="M ' + x1.toFixed(1) + " " + y1.toFixed(1) + " L " + x2.toFixed(1) + " " +
+      y2.toFixed(1) + " L " + x3.toFixed(1) + " " + y3.toFixed(1) + ' Z" fill="' + col + '" opacity="' +
+      (0.35 + (i % 4) * 0.13).toFixed(2) + '"/>';
+  }
+  g.innerHTML = out;
+}
+
+function flyToken(id, dir, label, color) {
+  const stage = el("stage"), card = el("card-" + id), box = el("tokens");
+  if (!stage || !card || !box) return;
+  const sr = stage.getBoundingClientRect(), cr = card.getBoundingClientRect();
+  if (!sr.width) return;
+  const c = [cr.left - sr.left + cr.width / 2, cr.top - sr.top + cr.height / 2];
+  const m = [sr.width / 2, sr.height * (CY / 470)];
+  const from = dir === "in" ? c : m, to = dir === "in" ? m : c;
+  const t = document.createElement("div");
+  t.className = "tok"; t.textContent = label;
+  t.style.left = from[0] + "px"; t.style.top = from[1] + "px";
+  t.style.color = color; t.style.border = "1px solid " + color; t.style.opacity = "0";
+  box.appendChild(t);
+  requestAnimationFrame(() => {
+    t.style.opacity = "1";
+    t.style.transform = "translate(-50%,-50%) translate(" + (to[0] - from[0]) + "px," + (to[1] - from[1]) + "px) scale(.8)";
+  });
+  setTimeout(() => { t.style.opacity = "0"; }, 950);
+  setTimeout(() => { if (t.parentNode) t.remove(); }, 2100);
+}
+
+function armStrike(id) {
+  const g = document.querySelector('.arm[data-id="' + id + '"]');
+  const card = el("card-" + id);
+  if (card) { card.classList.remove("pop"); void card.offsetWidth; card.classList.add("pop"); }
+  if (!g) return;
+  g.querySelectorAll("path").forEach(p => {
+    try {
+      const L = p.getTotalLength();
+      p.style.strokeDasharray = L;
+      const anim = p.animate([{ strokeDashoffset: L }, { strokeDashoffset: 0 }],
+        { duration: 850, easing: "cubic-bezier(.25,.9,.25,1)" });
+      anim.onfinish = () => { p.style.strokeDasharray = ""; p.style.strokeDashoffset = ""; };
+    } catch (e) {}
+  });
+}
+
+/* تلف المحرك عشان الحركة تتبع اللي حصل فعلاً */
+const _step = step;
+step = function (ts) {
+  const before = S.trades.length;
+  const heldBefore = Object.keys(S.positions).join(",");
+  _step(ts);
+  if (S.trades.length > before) {
+    const t = S.trades[0];
+    if (t.side === "buy") { layoutArms(true); armStrike(t.id); flyToken(t.id, "in", "🐙 " + t.coin, "#16a34a"); }
+    else { armStrike(t.id); flyToken(t.id, "out", fmtSigned(t.pnl), t.pnl >= 0 ? "#16a34a" : "#dc2626"); }
+  } else if (Object.keys(S.positions).join(",") !== heldBefore) {
+    layoutArms(true);
+  }
+};
+
+/* ==================== الرسم ==================== */
+function posState(id) {
+  const pos = S.positions[id], q = byId[id];
+  const px = (q && q.price) || pos.entry;
+  const p = px / pos.entry - 1;
+  return { pct: p, pnl: pos.qty * px - pos.notional, up: p >= 0, px };
+}
+
+function paintArms() {
+  const book = equityNow() >= S.startBalance;
+  paintSpikes(book);
+  for (const id of Object.keys(S.positions)) {
+    const st = posState(id);
+    const color = st.up ? "#16a34a" : "#dc2626";
+    const g = document.querySelector('.arm[data-id="' + id + '"]');
+    const card = el("card-" + id);
+    if (g) {
+      g.querySelector(".wide").style.stroke = color;
+      if (g.querySelector(".core")) g.querySelector(".core").style.stroke = color;
+      g.querySelector(".edge").style.stroke = color;
+    }
+    if (card) {
+      card.style.borderColor = color;
+      card.classList.toggle("up", st.up);
+      card.classList.toggle("dn", !st.up);
+      const pc = card.querySelector(".pc"), px = card.querySelector(".px"), pb = card.querySelector(".pbadge");
+      pc.textContent = pct(st.pct); pc.style.color = color;
+      px.textContent = fmtSigned(st.pnl); px.style.color = color;
+      pb.style.display = "inline-block";
+      pb.textContent = "صفقة";
+      pb.className = "pbadge num" + (st.up ? "" : " dn");
+    }
+  }
+  hunters(20).forEach(q => {
+    const card = el("card-" + q.id);
+    if (!card) return;
+    const hot = q.drop <= -DROP;
+    const color = hot ? "#dc2626" : (q.drop <= -0.08 ? "#d97706" : "#6b7280");
+    card.style.borderColor = "#dfe3dd";
+    card.classList.add("dn");
+    const pc = card.querySelector(".pc"), px = card.querySelector(".px"), pb = card.querySelector(".pbadge");
+    pc.textContent = pct(q.drop); pc.style.color = color;
+    px.textContent = "$" + fmtPx(q.price); px.style.color = "";
+    pb.style.display = "inline-block";
+    pb.textContent = hot ? "بيصطاد" : "بيراقب";
+    pb.className = "pbadge num ghost";
+  });
+}
+
+function renderHero() {
+  const eq = equityNow();
+  const change = eq / S.startBalance - 1;
+  const open = Object.keys(S.positions).length;
+  el("equity").textContent = fmtUsd(eq);
+  el("cash").textContent = fmtUsd(S.balance);
+  el("startBal").textContent = "$" + Math.round(S.startBalance).toLocaleString("en-US");
+  el("startBal2").textContent = "$" + Math.round(S.startBalance).toLocaleString("en-US");
+  const top = el("equityTop");
+  top.textContent = fmtUsd(eq);
+  top.className = change >= 0 ? "up" : "dn";
+  const pill = el("pnl");
+  pill.textContent = pct(change);
+  pill.className = "pill " + (change >= 0 ? "up" : "dn");
+  el("openCount").textContent = open + " / " + MAX_POS;
+  el("clock").textContent = fmtTime(Date.now());
+  el("scanHint").textContent = scan.length
+    ? "بيمسح " + scan.length + " عملة · " + (S.updated ? fmtTime(S.updated) : "—")
+    : "بيحمّل…";
+  const wins = S.trades.filter(t => t.pnl != null && t.pnl > 0).length;
+  const closed = S.trades.filter(t => t.pnl != null).length;
+  el("winRate").textContent = closed ? Math.round(wins / closed * 100) + "% (" + wins + "/" + closed + ")" : "—";
+}
+
+function renderWatch() {
+  const rows = scan.slice().sort((a, b) => a.drop - b.drop).slice(0, 8);
+  el("watch").innerHTML = rows.map(q => {
+    const held = !!S.positions[q.id];
+    const color = q.drop <= -DROP ? "dn" : (q.drop <= -0.05 ? "" : "up");
+    const mid = held ? '<span class="nm">صفقة · ' + fmtSigned(posState(q.id).pnl) + "</span>"
+      : '<span class="nm">يصطاد عند ' + fmtPx(q.high * (1 - DROP)) + "</span>";
+    return '<div class="wrow ' + (q.id === selected ? "sel" : "") + '" data-id="' + q.id + '">' +
+      '<span class="t">' + q.base + "</span>" + mid +
+      '<span class="v ' + color + ' num">' + pct(q.drop) + "</span>" +
+      '<span class="s num">$' + fmtPx(q.price) + "</span></div>";
+  }).join("");
+  el("watch").querySelectorAll(".wrow").forEach(r => {
+    r.onclick = () => { selected = r.dataset.id; layoutArms(true); renderAll(); };
+  });
+}
+
+/* خريطة السوق: كل خلية عملة، لونها حسب بعدها عن أعلى 24 ساعة */
+function renderMap() {
+  const tiles = scan.map(q => {
+    const d = q.drop;
+    const hot = d <= -DROP;
+    const bg = hot ? "#dc2626" : (d <= -0.08 ? "#d97706" : (d <= -0.02 ? "#65a30d" : "#16a34a"));
+    return '<span class="tile" style="background:' + bg + '" title="' + q.base + " " + pct(d) +
+      " · $" + fmtPx(q.price) + '">' + q.base + "</span>";
+  }).join("");
+
+  const pts = [];
+  let run = S.startBalance;
+  S.trades.slice().reverse().forEach(t => { if (t.pnl != null) { run += t.pnl; pts.push(run); } });
+  const eq = equityNow();
+  const w = 300, h = 44;
+  const lo = Math.min(S.startBalance, eq, ...(pts.length ? pts : [eq]));
+  const hi = Math.max(S.startBalance, eq, ...(pts.length ? pts : [eq]));
+  const span = Math.max(hi - lo, 1);
+  const xs = pts.length ? pts.map((_, i) => (i / Math.max(pts.length - 1, 1)) * w) : [0, w];
+  const ys = (pts.length ? pts : [S.startBalance, eq]).map(v => h - ((v - lo) / span) * (h - 4) - 2);
+  const poly = xs.map((x, i) => x.toFixed(1) + "," + ys[i].toFixed(1)).join(" ");
+  const lineCol = eq >= S.startBalance ? "#16a34a" : "#dc2626";
+  const spark = '<div style="margin-top:10px;padding-top:6px;border-top:1px solid #f0f2ee">' +
+    '<svg viewBox="0 0 ' + w + " " + h + '" style="width:100%;height:40px;display:block">' +
+    '<polyline points="' + poly + '" fill="none" stroke="' + lineCol + '" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/></svg>' +
+    '<div class="h" style="margin:2px 0 0"><span>منحنى الرصيد</span><span class="num">' + fmtUsd(eq) + "</span></div></div>";
+  el("map").innerHTML = '<div class="tiles">' + tiles + "</div>" + spark;
+}
+
+function renderTabs() {
+  const top = scan.slice(0, 6);
+  if (top.length && !top.some(q => q.id === selected)) selected = top[0].id;
+  el("tabs").innerHTML = top.map(q =>
+    '<div class="tab ' + (q.id === selected ? "on" : "") + '" data-id="' + q.id + '">' + q.base + "</div>").join("");
+  el("tabs").querySelectorAll(".tab").forEach(t => {
+    t.onclick = () => { selected = t.dataset.id; layoutArms(true); renderAll(); };
+  });
+}
+
+async function renderChart(force) {
+  const host = el("chart");
+  const id = selected;
+  if (!id) return;
+  const now = Date.now();
+  if (force || candlesFor !== id || now - candlesTs > 5 * 60e3) {
+    try {
+      candles = await loadCandles(id);
+      candlesFor = id; candlesTs = now;
+    } catch (e) { if (candlesFor !== id) candles = []; }
+  }
+  if (!window.echarts) {
+    host.innerHTML = '<div class="chart-fallback">الشارت مش قادر يحمّل من الشبكة دلوقتي. الأرقام والصفقات شغالة عادي.</div>';
+    return;
+  }
+  const q = byId[id];
+  const data = candles.map(([ts, p]) => [ts, p]);
+  if (q && data.length && Date.now() - data[data.length - 1][0] > 60000) data.push([Date.now(), q.price]);
+  const trig = q ? q.high * (1 - DROP) : null;
+  const marks = S.trades.filter(t => t.id === id).slice(0, 12).map(t => ({
+    coord: [t.ts, t.price], value: t.side === "buy" ? "ش" : "ب",
+    itemStyle: { color: t.side === "buy" ? "#16a34a" : "#dc2626" },
+    symbolSize: 15, symbol: "circle", label: { color: "#fff", fontSize: 9, fontWeight: "bold" }
+  }));
+  const lines = [];
+  if (trig) lines.push({ yAxis: trig, lineStyle: { color: "#d97706", type: "dashed", width: 1 },
+    label: { color: "#d97706", fontSize: 9, formatter: "-14%", position: "insideEndTop" } });
+  if (S.positions[id]) lines.push({ yAxis: S.positions[id].entry, lineStyle: { color: "#2563eb", type: "dotted", width: 1 },
+    label: { color: "#2563eb", fontSize: 9, formatter: "دخول", position: "insideEndBottom" } });
+  if (!chart) {
+    chart = echarts.init(host, null, { renderer: "canvas" });
+    window.addEventListener("resize", () => chart && chart.resize());
+  }
+  chart.setOption({
+    animation: false, backgroundColor: "transparent",
+    grid: { left: 6, right: 48, top: 12, bottom: 20, containLabel: true },
+    tooltip: {
+      trigger: "axis", backgroundColor: "#ffffff", borderColor: "#e4e7e1",
+      textStyle: { color: "#0f1419", fontSize: 11 },
+      formatter: p => { const d = p[0]; return fmtStamp(d.value[0]) + "<br/>$" + fmtPx(d.value[1]); }
+    },
+    xAxis: { type: "time", axisLine: { lineStyle: { color: "#e4e7e1" } },
+      axisLabel: { color: "#9aa3ad", fontSize: 9, formatter: v => fmtTime(v) }, splitLine: { show: false } },
+    yAxis: { type: "value", scale: true, position: "right",
+      axisLabel: { color: "#9aa3ad", fontSize: 9, formatter: v => fmtPx(v) },
+      splitLine: { lineStyle: { color: "#f1f3ef" } } },
+    series: [{
+      type: "line", data, showSymbol: false, lineStyle: { width: 1.8, color: "#2563eb" },
+      areaStyle: { color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
+        { offset: 0, color: "rgba(37,99,235,.16)" }, { offset: 1, color: "rgba(37,99,235,0)" }]) },
+      markLine: lines.length ? { silent: true, symbol: "none", data: lines } : undefined,
+      markPoint: marks.length ? { data: marks } : undefined
+    }]
+  }, true);
+}
+
+function renderAlerts() {
+  const box = el("alerts");
+  if (!S.alerts.length) { box.innerHTML = '<div class="empty">لسه مفيش اصطياد</div>'; return; }
+  box.innerHTML = S.alerts.slice(0, 8).map(a => `
+    <div class="item">
+      <div class="l"><span>🐙 اصطاد <b>${a.coin}</b> بعد ${Math.abs(a.drop * 100).toFixed(1)}% تحت أعلى 24 ساعة</span>
+        <span class="tt">السعر <span class="num">${fmtPx(a.price)}</span> · الأعلى <span class="num">${fmtPx(a.hi)}</span></span></div>
+      <span class="tt num">${fmtStamp(a.ts)}</span>
+    </div>`).join("");
+}
+
+function renderTrades() {
+  const box = el("trades");
+  const closed = S.trades.filter(t => t.pnl != null);
+  const wins = closed.filter(t => t.pnl > 0).length;
+  el("tradesHint").textContent = closed.length ? wins + " كسبانة من " + closed.length : "";
+  if (!S.trades.length) { box.innerHTML = '<div class="empty">لسه مفيش صفقات</div>'; return; }
+  box.innerHTML = S.trades.slice(0, 12).map(t => `
+    <div class="item">
+      <div class="l">
+        <span><span class="${t.side === "buy" ? "buy" : "sell"}">${t.side === "buy" ? "شراء" : "بيع"}</span>
+          ${t.coin} · <span class="num">${fmtPx(t.price)}</span></span>
+        <span class="tt">${t.reason}</span>
+      </div>
+      <div style="text-align:left">
+        <div class="num" style="font-size:11px">${fmtMoney(t.notional)}</div>
+        <div class="tt num" style="color:${t.pnl == null ? "var(--mut)" : (t.pnl >= 0 ? "var(--green)" : "var(--red)")}">
+          ${t.pnl == null ? fmtStamp(t.ts) : fmtSigned(t.pnl)}</div>
+      </div>
+    </div>`).join("");
+}
+
+function renderTable() {
+  el("table").innerHTML = scan.map(q => {
+    const held = !!S.positions[q.id];
+    const tag = held ? '<span class="tag hold">صفقة</span>'
+      : q.drop <= -DROP ? '<span class="tag hot">بيصطاد</span>'
+      : q.drop <= -0.08 ? '<span class="tag near">قريب</span>'
+      : '<span class="tag idle">مستني</span>';
+    return "<tr data-id=\"" + q.id + "\"><td><b>" + q.base + "</b></td>" +
+      '<td class="r num">$' + fmtPx(q.price) + "</td>" +
+      '<td class="r num ' + (q.chg >= 0 ? "up" : "dn") + '">' + pct(q.chg) + "</td>" +
+      '<td class="r num ' + (q.drop <= -DROP ? "dn" : "") + '">' + pct(q.drop) + "</td>" +
+      '<td class="r num">' + fmtPx(q.high * (1 - DROP)) + "</td>" +
+      '<td class="r">' + tag + "</td></tr>";
+  }).join("");
+  el("table").querySelectorAll("tr").forEach(r => {
+    r.onclick = () => { selected = r.dataset.id; layoutArms(true); renderAll(); };
+  });
+}
+
+function renderAll() {
+  layoutArms(false);
+  renderHero(); paintArms(); renderWatch(); renderMap(); renderTabs();
+  renderAlerts(); renderTrades(); renderTable();
+  renderChart(false);
+}
+window.addEventListener("resize", () => { if (chart) chart.resize(); });
+
+/* ==================== الحلقة ==================== */
+async function tick() {
+  try {
+    if (!universe.length || Date.now() - prodTs > 30 * 60e3) await fetchProducts();
+    const stats = await fetchStats();
+    buildScan(stats);
+    step(Date.now());
+    save();
+    status("مباشر", true);
+    renderAll();
+  } catch (e) {
+    lastErr = String(e && e.message || e);
+    status("الشبكة واقفة", false);
+    el("scanHint").textContent = "آخر محاولة فشلت — " + lastErr;
+  }
+}
+
+/* ==================== البداية ==================== */
+el("notifBtn").onclick = async () => {
+  if (!("Notification" in window)) { toast("المتصفح ده مش بيدعم تنبيهات الموبايل"); return; }
+  const perm = await Notification.requestPermission();
+  if (perm === "granted") {
+    toast("التنبيهات اتفعّلت. هتوصلك لو الصفحة مفتوحة في الخلفية.");
+    notifyPhone("التنبيهات شغالة", "هنبهك لو أي عملة نزلت 14% من أعلى سعرها.");
+  } else toast("التنبيهات متقفلها من إعدادات المتصفح. هيفضل فيه تنبيه على الصفحة نفسها.");
+};
+
+el("resetBtn").onclick = () => {
+  S = blank(); save(); armSig = ""; renderAll(); toast("ابتدينا من جديد بـ10,000 دولار وهمي");
+};
+
+renderAll();
+tick();
+setInterval(tick, POLL_MS);
+document.addEventListener("visibilitychange", () => { if (!document.hidden) tick(); });
+</script>
+<script>
+/* ECharts from a CDN, with a second CDN as fallback. If both fail the numbers still work. */
+(function () {
+  const urls = [
+    "https://cdn.jsdelivr.net/npm/echarts@5.5.0/dist/echarts.min.js",
+    "https://unpkg.com/echarts@5.5.0/dist/echarts.min.js"
+  ];
+  let i = 0;
+  function load() {
+    if (i >= urls.length) { if (typeof renderChart === "function") renderChart(); return; }
+    const s = document.createElement("script");
+    s.src = urls[i++];
+    s.onload = () => { try { renderChart(); } catch (e) {} };
+    s.onerror = load;
+    document.head.appendChild(s);
+  }
+  load();
+})();
+</script>
+</body>
+</html>
