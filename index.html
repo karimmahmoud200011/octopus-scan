@@ -185,6 +185,38 @@
   .tscroll th{position:sticky;top:0;background:#fff;z-index:1}
   .tscroll tbody tr{cursor:pointer}
   .tag.near{background:#fef3c7;color:#92400e}
+
+  /* ---------- v3: لوحات حوالين الأخطبوط ---------- */
+  .pnl{position:absolute;left:0;top:0;transform:translate(-50%,-50%);overflow:hidden;background:#fff;
+    border:1.5px solid #e4e7e1;border-radius:11px;padding:3px 2px 4px;text-align:center;
+    box-shadow:0 4px 12px rgba(15,20,25,.07);will-change:transform,left,top;
+    transition:border-color .3s,box-shadow .3s,background .3s}
+  .pnl .bt{display:block;font-size:8px;font-weight:800;letter-spacing:.2px;color:#111827;
+    white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .pnl .pp{display:block;font-size:9.5px;font-weight:700;color:#374151;margin-top:1px;white-space:nowrap}
+  .pnl .pd{display:block;font-size:8px;font-weight:800;margin-top:1px;white-space:nowrap}
+  .pnl .bar{display:block;height:2.5px;border-radius:2px;background:#eef0ec;margin:3px 4px 0;overflow:hidden}
+  .pnl .bar b{display:block;height:100%;width:0;background:#9aa3ad;border-radius:2px;
+    transition:width .6s ease,background .3s}
+  .pnl.pos{width:15%;border-width:2px}
+  .pnl.pos .bt{font-size:7.5px}
+  .pnl.pos .pp{font-size:12px;font-weight:800;line-height:1.15}
+  .pnl.pos .pd{font-size:7.5px}
+  .pnl.pos .bar{display:none}
+  .pnl.near{width:16.5%}
+  .pnl.far{width:15.5%}
+  .pnl.hot{background:#fffafa}
+  .pnl.hot .bar b{background:#dc2626}
+  .pnl.near .bar b{background:#d97706}
+  .pnl.sel{outline:2px solid #c9d3e3;outline-offset:1px}
+  .arm .edge{stroke:#9aa3ad;stroke-width:2.4}
+  .arm .wide{stroke:#9aa3ad;opacity:.14;stroke-width:13}
+  .arm .core{stroke:#9aa3ad;stroke-width:8;opacity:.22}
+  .arm.pos .edge{stroke-width:3.4}
+  .arm.pos .wide{opacity:.22;stroke-width:15}
+  .arm.near .edge{stroke-width:2.6}
+  .arm.far .edge{opacity:.75}
+  .arm.far .wide{opacity:.10}
 </style>
 </head>
 <body>
@@ -483,74 +515,161 @@ async function loadCandles(id) {
 }
 
 /* ==================== العرض: الأخطبوط ==================== */
+/* المسرح: العملات في لوحات حوالين الأخطبوط، والدراع بيمد، بيقبض اللوحة، وبيشدها جوه. */
 const NS = "http://www.w3.org/2000/svg";
-const CX = 180, CY = 235;
-const SLOTS = [];
-for (let i = 0; i < 8; i++) SLOTS.push({ a: (90 + i * 45) * Math.PI / 180, ring: "in", rx: 118, ry: 140 });
-for (let i = 0; i < 12; i++) SLOTS.push({ a: (90 + 15 + i * 30) * Math.PI / 180, ring: "out", rx: 172, ry: 198 });
+const CX = 180, CY = 235, SW = 360, SH = 470;
+const REACH_MS = 430, GRIP_MS = 210, PULL_MS = 760, EJECT_MS = 640;
 
-function armD(a, rx, ry) {
-  const dx = Math.cos(a), dy = Math.sin(a);
-  const sx = CX + dx * 26, sy = CY + dy * 26;
-  const ex = CX + dx * rx, ey = CY + dy * ry;
-  const px = -dy, py = dx, k = 20;
-  const c1x = sx + (ex - sx) * 0.34 + px * k, c1y = sy + (ey - sy) * 0.34 + py * k;
-  const c2x = sx + (ex - sx) * 0.74 - px * k * 0.55, c2y = sy + (ey - sy) * 0.74 - py * k * 0.55;
-  return "M " + sx.toFixed(1) + " " + sy.toFixed(1) + " C " + c1x.toFixed(1) + " " + c1y.toFixed(1) +
-    ", " + c2x.toFixed(1) + " " + c2y.toFixed(1) + ", " + ex.toFixed(1) + " " + ey.toFixed(1);
+function mkRing(n, off, rx, ry) {
+  const out = [];
+  for (let i = 0; i < n; i++) out.push({ a: (off + i * 360 / n) * Math.PI / 180, rx: rx, ry: ry });
+  return out;
 }
-function mkPath(cls, d) {
+const SLOT_POS = mkRing(6, 0, 72, 80);      // جوه، ملزوقة في الجسم: الصفقات المفتوحة
+const SLOT_NEAR = mkRing(6, 30, 118, 140);  // الحلقة اللي جنب الأخطبوط: أقرب العملات للاصطياد
+const SLOT_FAR = mkRing(8, 0, 150, 186);    // بره: باقي العملات
+
+function slotXY(s, wob) {
+  return { x: CX + Math.cos(s.a + wob) * s.rx, y: CY + Math.sin(s.a + wob) * s.ry };
+}
+function mkPath(cls) {
   const p = document.createElementNS(NS, "path");
-  p.setAttribute("class", cls); p.setAttribute("d", d);
+  p.setAttribute("class", cls);
   return p;
 }
-
 /* العملات اللي في منطقة الاصطياد، الأقرب للتنفيذ الأول */
 function hunters(n) {
   return scan.filter(q => !S.positions[q.id]).sort((a, b) => a.drop - b.drop).slice(0, n);
 }
 
+const panels = new Map();   // id -> لوحة + دراع
+const cool = new Map();     // id -> ممنوع يظهر قبل الوقت ده
 let armSig = "";
+
+function makeNode(id, kind, slot) {
+  const d = document.createElement("div");
+  d.className = "pnl " + kind;
+  d.id = "card-" + id;
+  d.innerHTML = '<span class="bt"></span><span class="pp num">—</span><span class="pd num">—</span>' +
+    '<i class="bar"><b></b></i>';
+  d.onclick = () => { selected = id; layoutArms(true); renderAll(); };
+  el("stage").appendChild(d);
+
+  const g = document.createElementNS(NS, "g");
+  g.setAttribute("class", "arm " + kind);
+  g.setAttribute("data-id", id);
+  const wide = mkPath("wide"), core = mkPath("core"), edge = mkPath("edge");
+  g.appendChild(wide); g.appendChild(core); g.appendChild(edge);
+  el("arms").appendChild(g);
+
+  const n = { id: id, kind: kind, slot: slot, el: d, g: g,
+              wide: wide, core: core, edge: edge,
+              x: slotXY(slot, 0).x, y: slotXY(slot, 0).y,
+              from: null, state: "ring", t0: 0,
+              reach: 0.15, reachT: 1, scale: 0.55, scaleT: 1, op: 0,
+              vx: 0, vy: 0, ph: Math.random() * 6.283 };
+  panels.set(id, n);
+  n.el.style.opacity = "0";
+  return n;
+}
+
+function removeNode(n) {
+  if (!panels.has(n.id)) return;
+  panels.delete(n.id);
+  if (n.el && n.el.parentNode) n.el.remove();
+  if (n.g && n.g.parentNode) n.g.remove();
+}
+
+function setKind(n, kind) {
+  if (n.kind === kind) return;
+  n.kind = kind;
+  n.el.className = "pnl " + kind;
+  n.g.setAttribute("class", "arm " + kind);
+  paintOne(n);
+}
+
+/* التوزيع: الصفقات جوه، وأقرب العملات للاصطياد في الحلقة اللي بعدها، والباقي بره */
 function layoutArms(force) {
-  const held = Object.keys(S.positions).sort();
-  const fill = Math.max(0, 8 - held.length);
-  const hs = hunters(fill).map(q => q.id);
-  const sig = held.join(",") + "|" + hs.join(",") + "|" + selected;
-  if (sig === armSig && !force) return false;
+  const now = Date.now();
+  const held = Object.keys(S.positions);
+  const cands = scan.filter(q => !S.positions[q.id])
+    .map(q => ({ q: q, k: q.drop - (panels.has(q.id) ? 0.02 : 0) }))
+    .sort((a, b) => a.k - b.k).map(x => x.q);
+  const plan = new Map();
+  let pi = 0, ni = 0, fi = 0;
+  held.forEach(id => {
+    if (pi < SLOT_POS.length) plan.set(id, { kind: "pos", slot: SLOT_POS[pi++] });
+    else if (ni < SLOT_NEAR.length) plan.set(id, { kind: "pos", slot: SLOT_NEAR[ni++] });
+    else if (fi < SLOT_FAR.length) plan.set(id, { kind: "pos", slot: SLOT_FAR[fi++] });
+  });
+  cands.forEach(q => {
+    if ((cool.get(q.id) || 0) > now) return;
+    if (ni < SLOT_NEAR.length) plan.set(q.id, { kind: "near", slot: SLOT_NEAR[ni++] });
+    else if (fi < SLOT_FAR.length) plan.set(q.id, { kind: "far", slot: SLOT_FAR[fi++] });
+  });
+
+  const sig = Array.from(plan).map(p => p[0] + ":" + p[1].kind).join(",") + "#" + selected;
+  const changed = sig !== armSig;
   armSig = sig;
 
-  const armsG = el("arms");
-  armsG.innerHTML = "";
-  document.querySelectorAll(".acard").forEach(c => c.remove());
-
-  const plan = held.map(id => ({ id, kind: "pos" })).concat(hs.map(id => ({ id, kind: "hunt" })));
-
-  plan.forEach((p, i) => {
-    const s = SLOTS[i % SLOTS.length];
-    const g = document.createElementNS(NS, "g");
-    g.setAttribute("class", "arm" + (p.kind === "hunt" ? " hunt" : ""));
-    g.setAttribute("data-id", p.id);
-    const d = armD(s.a, s.rx, s.ry);
-    g.appendChild(mkPath("wide", d));
-    if (p.kind === "pos") g.appendChild(mkPath("core", d));
-    g.appendChild(mkPath("edge", d));
-    armsG.appendChild(g);
-
-    const q = byId[p.id];
-    const x = clamp(CX + Math.cos(s.a) * s.rx, 31, 329);
-    const y = clamp(CY + Math.sin(s.a) * s.ry, 36, 436);
-    const card = document.createElement("div");
-    card.className = "acard " + (s.ring === "out" ? "out" : "in") + (p.kind === "hunt" ? " hcard" : "");
-    card.id = "card-" + p.id;
-    card.style.left = (x / 360 * 100).toFixed(2) + "%";
-    card.style.top = (y / 470 * 100).toFixed(2) + "%";
-    card.innerHTML = '<span class="badge">' + (q ? q.base : baseOf(p.id)) + "</span>" +
-      '<div class="pc num">—</div><div class="px num">—</div>' +
-      '<div class="pbadge num" style="display:none"></div>';
-    card.onclick = () => { selected = p.id; layoutArms(true); renderAll(); };
-    el("stage").appendChild(card);
+  plan.forEach((p, id) => {
+    let n = panels.get(id);
+    if (!n) { n = makeNode(id, p.kind, p.slot); paintOne(n); }
+    else { n.slot = p.slot; if (n.kind !== p.kind) setKind(n, p.kind); }
   });
-  return true;
+  Array.from(panels.values()).forEach(n => {
+    if (plan.has(n.id) || n.state === "eject") return;
+    if (n.state === "held" || n.state === "pull" || n.state === "grip" || n.state === "reach") startEject(n);
+    else removeNode(n);
+  });
+  if (changed || force) Array.from(panels.values()).forEach(paintOne);
+  return changed;
+}
+
+function startEject(n) {
+  n.state = "eject";
+  n.t0 = performance.now();
+  const dx = n.x - CX, dy = n.y - CY, L = Math.hypot(dx, dy) || 1;
+  n.vx = dx / L * 95; n.vy = dy / L * 95;
+  n.scaleT = 0.62;
+  cool.set(n.id, Date.now() + 2600);
+  const node = n;
+  setTimeout(() => { removeNode(node); layoutArms(true); }, EJECT_MS + 80);
+}
+
+function startGrab(t) {
+  const id = t.id;
+  let n = panels.get(id);
+  if (!n) { n = makeNode(id, "pos", SLOT_FAR[Math.floor(Math.random() * SLOT_FAR.length)]); paintOne(n); }
+  n.from = { x: n.x, y: n.y };
+  n.state = "reach";
+  n.t0 = performance.now();
+  n.scaleT = 1;
+}
+
+function endGrab(t) {
+  const n = panels.get(t.id);
+  if (!n) return;
+  flyToken(n.x, n.y, fmtSigned(t.pnl), t.pnl >= 0 ? "#16a34a" : "#dc2626");
+  startEject(n);
+}
+
+function flyToken(x, y, label, color) {
+  const box = el("tokens");
+  if (!box) return;
+  const t = document.createElement("div");
+  t.className = "tok";
+  t.textContent = label;
+  t.style.left = (x / SW * 100).toFixed(2) + "%";
+  t.style.top = (y / SH * 100).toFixed(2) + "%";
+  t.style.color = color; t.style.border = "1px solid " + color; t.style.opacity = "0";
+  box.appendChild(t);
+  requestAnimationFrame(() => {
+    t.style.opacity = "1";
+    t.style.transform = "translate(-50%,-50%) translateY(-30px) scale(.92)";
+  });
+  setTimeout(() => { t.style.opacity = "0"; }, 900);
+  setTimeout(() => { if (t.parentNode) t.remove(); }, 1700);
 }
 
 function paintSpikes(up) {
@@ -573,56 +692,168 @@ function paintSpikes(up) {
   g.innerHTML = out;
 }
 
-function flyToken(id, dir, label, color) {
-  const stage = el("stage"), card = el("card-" + id), box = el("tokens");
-  if (!stage || !card || !box) return;
-  const sr = stage.getBoundingClientRect(), cr = card.getBoundingClientRect();
-  if (!sr.width) return;
-  const c = [cr.left - sr.left + cr.width / 2, cr.top - sr.top + cr.height / 2];
-  const m = [sr.width / 2, sr.height * (CY / 470)];
-  const from = dir === "in" ? c : m, to = dir === "in" ? m : c;
-  const t = document.createElement("div");
-  t.className = "tok"; t.textContent = label;
-  t.style.left = from[0] + "px"; t.style.top = from[1] + "px";
-  t.style.color = color; t.style.border = "1px solid " + color; t.style.opacity = "0";
-  box.appendChild(t);
-  requestAnimationFrame(() => {
-    t.style.opacity = "1";
-    t.style.transform = "translate(-50%,-50%) translate(" + (to[0] - from[0]) + "px," + (to[1] - from[1]) + "px) scale(.8)";
-  });
-  setTimeout(() => { t.style.opacity = "0"; }, 950);
-  setTimeout(() => { if (t.parentNode) t.remove(); }, 2100);
+/* ---------- محتوى اللوحة ---------- */
+function paintOne(n) {
+  const q = byId[n.id], pos = S.positions[n.id];
+  const bt = n.el.querySelector(".bt"), pp = n.el.querySelector(".pp"),
+        pd = n.el.querySelector(".pd"), bar = n.el.querySelector(".bar b");
+  if (!bt) return;
+  bt.textContent = q ? q.base : baseOf(n.id);
+  n.el.classList.toggle("sel", selected === n.id);
+  if (pos) {
+    const st = posState(n.id);
+    const col = st.up ? "#16a34a" : "#dc2626";
+    n.el.classList.remove("hot", "near", "trig");
+    n.el.classList.add("up");
+    n.el.classList.toggle("dn", !st.up);
+    pp.textContent = pct(st.pct); pp.style.color = col;
+    pd.textContent = fmtSigned(st.pnl); pd.style.color = col;
+    n.el.style.borderColor = col;
+    n.el.style.boxShadow = "0 0 0 2px " + (st.up ? "rgba(22,163,74,.15)" : "rgba(220,38,38,.13)") +
+      ",0 5px 14px rgba(15,20,25,.10)";
+    if (bar) bar.style.width = "0%";
+    n.edge.style.stroke = col; n.wide.style.stroke = col; n.core.style.stroke = col;
+  } else if (q) {
+    const drop = q.drop;
+    const hot = drop <= -DROP;
+    const nearT = !hot && drop <= -0.10;
+    n.el.classList.remove("up", "dn");
+    n.el.classList.toggle("hot", hot);
+    n.el.classList.toggle("near", nearT);
+    const ptxt = "$" + fmtPx(q.price);
+    pp.textContent = ptxt;
+    pp.style.fontSize = ptxt.length > 9 ? "7.5px" : (ptxt.length > 7 ? "8.5px" : "9.5px");
+    pp.style.color = "#374151";
+    pd.textContent = pct(drop);
+    pd.style.color = hot ? "#dc2626" : (nearT ? "#d97706" : "#6b7280");
+    n.el.style.borderColor = hot ? "#efb4b4" : (nearT ? "#f2d7a2" : "#e4e7e1");
+    n.el.style.boxShadow = "";
+    if (bar) bar.style.width = Math.max(0, Math.min(1, -drop / DROP)) * 100 + "%";
+    const ac = hot ? "#dc2626" : (nearT ? "#d97706" : "#9aa3ad");
+    n.edge.style.stroke = ac; n.wide.style.stroke = ac; n.core.style.stroke = "#9aa3ad";
+  }
 }
 
-function armStrike(id) {
-  const g = document.querySelector('.arm[data-id="' + id + '"]');
-  const card = el("card-" + id);
-  if (card) { card.classList.remove("pop"); void card.offsetWidth; card.classList.add("pop"); }
-  if (!g) return;
-  g.querySelectorAll("path").forEach(p => {
-    try {
-      const L = p.getTotalLength();
-      p.style.strokeDasharray = L;
-      const anim = p.animate([{ strokeDashoffset: L }, { strokeDashoffset: 0 }],
-        { duration: 850, easing: "cubic-bezier(.25,.9,.25,1)" });
-      anim.onfinish = () => { p.style.strokeDasharray = ""; p.style.strokeDashoffset = ""; };
-    } catch (e) {}
-  });
+/* ---------- رسم الدراع ---------- */
+function drawArm(n, t) {
+  const dx = n.x - CX, dy = n.y - CY;
+  const L = Math.hypot(dx, dy) || 1;
+  const ux = dx / L, uy = dy / L;
+  const sx = CX + ux * 26, sy = CY + uy * 26;
+  const r = n.reach;
+  const ex = sx + (n.x - sx) * r, ey = sy + (n.y - sy) * r;
+  const px = -uy, py = ux;
+  const wob = Math.sin(t * 1.45 + n.ph) * (2.5 + 7 * Math.min(r, 1));
+  const k = L * 0.14 + 6;
+  const c1x = sx + (ex - sx) * 0.30 + px * (k + wob);
+  const c1y = sy + (ey - sy) * 0.30 + py * (k + wob);
+  const c2x = sx + (ex - sx) * 0.70 + px * (-k * 0.45 + wob * 0.55);
+  const c2y = sy + (ey - sy) * 0.70 + py * (-k * 0.45 + wob * 0.55);
+  const d = "M" + sx.toFixed(1) + "," + sy.toFixed(1) +
+    " C" + c1x.toFixed(1) + "," + c1y.toFixed(1) + " " + c2x.toFixed(1) + "," + c2y.toFixed(1) +
+    " " + ex.toFixed(1) + "," + ey.toFixed(1);
+  n.wide.setAttribute("d", d);
+  n.core.setAttribute("d", d);
+  n.edge.setAttribute("d", d);
 }
+
+/* ---------- الحلقة: الحركة كلها هنا ---------- */
+let lastFrame = 0, nextProbe = 0, stageW = 360;
+function measureStage() {
+  const st = el("stage");
+  if (st && st.clientWidth > 40) stageW = st.clientWidth;
+}
+measureStage();
+window.addEventListener("resize", measureStage);
+if (window.ResizeObserver) { try { new ResizeObserver(measureStage).observe(el("stage")); } catch (e) {} }
+function frame(now) {
+  requestAnimationFrame(frame);
+  if (!lastFrame) lastFrame = now;
+  if (now - lastFrame < 33) return;          // ~30 إطار في الثانية، كفاية وناعم على الموبايل
+  const dt = Math.min((now - lastFrame) / 1000, 0.12);
+  lastFrame = now;
+  const t = now / 1000;
+  const wob = Math.sin(t * 0.33) * 0.030;    // الحلقة كلها بتتنفس
+  const ease = 1 - Math.exp(-dt * 7);
+  const bob = Math.sin(t * 0.9) * 2.1;
+
+  const cg = el("creature"); if (cg) cg.setAttribute("transform", "translate(0," + bob.toFixed(2) + ")");
+  const sg = el("spikes"); if (sg) sg.setAttribute("transform", "translate(0," + bob.toFixed(2) + ")");
+
+  panels.forEach(n => {
+    const s = slotXY(n.slot, wob);
+    const fl = Math.sin(t * 1.15 + n.ph) * 2.6;
+    let tx = s.x, ty = s.y + fl;
+
+    if (n.state === "reach") {
+      n.reachT = 1.06; n.scaleT = 1.02;
+      if (now - n.t0 >= REACH_MS) { n.state = "grip"; n.t0 = now; }
+      if (n.from) { n.x = n.from.x; n.y = n.from.y; }
+    } else if (n.state === "grip") {
+      n.reachT = 1.0; n.scaleT = 1.09;
+      if (n.from) { n.x = n.from.x; n.y = n.from.y; }
+      if (now - n.t0 >= GRIP_MS) {
+        n.state = "pull"; n.t0 = now;
+        n.from = { x: n.x, y: n.y };
+        setKind(n, "pos");
+      }
+    } else if (n.state === "pull") {
+      const p = Math.min(1, (now - n.t0) / PULL_MS);
+      const e = p < 0.5 ? 2 * p * p : 1 - Math.pow(-2 * p + 2, 2) / 2;
+      n.x = n.from.x + (s.x - n.from.x) * e;
+      n.y = n.from.y + (s.y - n.from.y) * e;
+      n.reachT = 1; n.scaleT = 1;
+      if (p >= 1) { n.state = "held"; n.from = null; }
+    } else if (n.state === "eject") {
+      const p = Math.min(1, (now - n.t0) / EJECT_MS);
+      n.x += n.vx * dt; n.y += n.vy * dt;
+      n.reachT = Math.max(0, 1 - p * 1.7);
+      n.op = Math.max(0, 1 - p * 1.05);
+      tx = n.x; ty = n.y;
+    } else {
+      n.reachT = 1 + Math.sin(t * 1.7 + n.ph) * 0.035;
+      n.scaleT = 1;
+      if (n.state === "held") { n.reachT = 1; ty = s.y + fl * 0.4; }
+    }
+
+    if (n.state !== "pull" && n.state !== "eject") {
+      n.x += (tx - n.x) * ease;
+      n.y += (ty - n.y) * ease;
+    }
+    n.reach += (n.reachT - n.reach) * (1 - Math.exp(-dt * 11));
+    n.scale += (n.scaleT - n.scale) * (1 - Math.exp(-dt * 9));
+    if (n.op < 1 && n.state !== "eject") n.op = Math.min(1, n.op + dt * 2.2);
+
+    const sc = stageW / SW;
+    n.el.style.transform = "translate(" + (n.x * sc).toFixed(1) + "px," + (n.y * sc).toFixed(1) + "px) translate(-50%,-50%) scale(" + n.scale.toFixed(3) + ")";
+    n.el.style.opacity = n.op.toFixed(2);
+    drawArm(n, t);
+  });
+
+  /* كل شوية دراع بيلمس لوحة قريبة ويرجع، عشان المسرح يفضل بيتحرك */
+  if (now > nextProbe) {
+    nextProbe = now + 1400 + Math.random() * 1600;
+    const ring = Array.from(panels.values()).filter(n => n.state === "ring");
+    if (ring.length) {
+      const n = ring[Math.floor(Math.random() * ring.length)];
+      n.reachT = 0.72;
+      setTimeout(() => { if (n.state === "ring") n.reachT = 1.04; }, 300);
+    }
+  }
+}
+requestAnimationFrame(frame);
 
 /* تلف المحرك عشان الحركة تتبع اللي حصل فعلاً */
 const _step = step;
 step = function (ts) {
   const before = S.trades.length;
-  const heldBefore = Object.keys(S.positions).join(",");
   _step(ts);
   if (S.trades.length > before) {
-    const t = S.trades[0];
-    if (t.side === "buy") { layoutArms(true); armStrike(t.id); flyToken(t.id, "in", "🐙 " + t.coin, "#16a34a"); }
-    else { armStrike(t.id); flyToken(t.id, "out", fmtSigned(t.pnl), t.pnl >= 0 ? "#16a34a" : "#dc2626"); }
-  } else if (Object.keys(S.positions).join(",") !== heldBefore) {
-    layoutArms(true);
+    const tr = S.trades[0];
+    if (tr.side === "buy") startGrab(tr);
+    else endGrab(tr);
   }
+  layoutArms(true);
 };
 
 /* ==================== الرسم ==================== */
@@ -634,44 +865,8 @@ function posState(id) {
 }
 
 function paintArms() {
-  const book = equityNow() >= S.startBalance;
-  paintSpikes(book);
-  for (const id of Object.keys(S.positions)) {
-    const st = posState(id);
-    const color = st.up ? "#16a34a" : "#dc2626";
-    const g = document.querySelector('.arm[data-id="' + id + '"]');
-    const card = el("card-" + id);
-    if (g) {
-      g.querySelector(".wide").style.stroke = color;
-      if (g.querySelector(".core")) g.querySelector(".core").style.stroke = color;
-      g.querySelector(".edge").style.stroke = color;
-    }
-    if (card) {
-      card.style.borderColor = color;
-      card.classList.toggle("up", st.up);
-      card.classList.toggle("dn", !st.up);
-      const pc = card.querySelector(".pc"), px = card.querySelector(".px"), pb = card.querySelector(".pbadge");
-      pc.textContent = pct(st.pct); pc.style.color = color;
-      px.textContent = fmtSigned(st.pnl); px.style.color = color;
-      pb.style.display = "inline-block";
-      pb.textContent = "صفقة";
-      pb.className = "pbadge num" + (st.up ? "" : " dn");
-    }
-  }
-  hunters(20).forEach(q => {
-    const card = el("card-" + q.id);
-    if (!card) return;
-    const hot = q.drop <= -DROP;
-    const color = hot ? "#dc2626" : (q.drop <= -0.08 ? "#d97706" : "#6b7280");
-    card.style.borderColor = "#dfe3dd";
-    card.classList.add("dn");
-    const pc = card.querySelector(".pc"), px = card.querySelector(".px"), pb = card.querySelector(".pbadge");
-    pc.textContent = pct(q.drop); pc.style.color = color;
-    px.textContent = "$" + fmtPx(q.price); px.style.color = "";
-    pb.style.display = "inline-block";
-    pb.textContent = hot ? "بيصطاد" : "بيراقب";
-    pb.className = "pbadge num ghost";
-  });
+  paintSpikes(equityNow() >= S.startBalance);
+  panels.forEach(paintOne);
 }
 
 function renderHero() {
